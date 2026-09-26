@@ -23,7 +23,8 @@ export interface SchedulerDeps {
 /**
  * One-minute tick that drives both jobs:
  * - Daily Ranking once per local day after DIGEST_HOUR/DIGEST_MINUTE
- *   (last-posted.json prevents duplicates and enables startup catch-up).
+ *   (last-posted.json prevents duplicates and enables startup catch-up);
+ *   the post itself is skipped on days when no board changed.
  * - New Model Alert polling every ALERT_POLL_MINUTES.
  */
 export class Scheduler {

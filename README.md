@@ -10,14 +10,17 @@ LMArena / Artificial Analysis のランキングを毎日1回（1Embedに最大4
 
 ### 📊 Daily Ranking
 
-毎日 `DIGEST_HOUR:DIGEST_MINUTE`（既定 07:00 Asia/Tokyo）に、次の5ボードそれぞれのTOP10を1つのEmbedで必ず投稿します。
+毎日 `DIGEST_HOUR:DIGEST_MINUTE`（既定 07:00 Asia/Tokyo）に、次の5ボードそれぞれのTOP10を1つのEmbedで投稿します。ただし投稿するのは**前回と比べて変動があった日だけ**です。
 
 `🏆 LMArena Overall` → `💻 LMArena Coding` → `🧠 AA Intelligence` → `🛠️ AA Coding`（`AA_API_KEY` 設定時）
 
-- 変動がなくても毎日投稿し、前回との差分を `🥇🥈🥉` `⬆️ +2` `⬇️ -1` `➖` `🆕 NEW` で示します
+- 変動の判定はボード単位で、順位の入れ替わり・モデルの新規登場・圏外落ちのいずれかがあれば「変動あり」です。1つでも変動ボードがあれば全ボードをまとめて投稿します
+- スコアだけが動いて順位と顔ぶれが同じ日は変動なしとみなし、投稿を省略します（その日もスナップショットと当日フラグは更新されるため、毎分の再取得や翌日の比較崩れは起きません）
+- 初回実行や新規有効化したボード（前回スナップショットがないボード）は変動ありとして1回投稿されます
+- 変動があった日の差分は `🥇🥈🥉` `⬆️ +2` `⬇️ -1` `➖` `🆕 NEW` で示します
 - 各行にはOpenRouter公開APIから取得した短縮価格 `· $1.2/$12`（入力/出力のUSD・1Mトークンあたり、フッターの `💰` 凡例参照）が付きます。マッチしない行は価格なしで表示されます
 - 価格取得に失敗してもランキングは必ず投稿され、価格だけが省略されます
-- 1ボードだけ取得失敗しても投稿は続行し、失敗ボードは `⚠️ ランキングを取得できませんでした。` と表示します
+- 1ボードだけ取得失敗しても投稿は続行し、失敗ボードは `⚠️ ランキングを取得できませんでした。` と表示します。取得失敗は変動の有無に関わらず必ず投稿対象になります（ソース障害を黙って握りつぶさないため）
 - Discord投稿に失敗した場合は未投稿のまま残るため、次のtick（1分後）で自動再試行します
 
 LMArenaのデータはHugging Face.datasets-server経由で公式dataset `lmarena-ai/leaderboard-dataset` から /rows で取得します（/filter はインデックス不具合で長期-downしていたため使いません）。Overallは `text_style_control` configの行データからカテゴリ `overall`（旧 `text`）を優先順にクライアント側で選択します。上流の一時的な5xx・429・タイムアウトは5秒→15秒のバックオフで3回まで自動リトライし、/rowsがロック中（501 "the dataset is currently locked"）でも `/first-rows`（キャッシュ配信・先頭100行）にフォールバックして当日分を取得します。同名モデルが複数行ある場合は最上位の行だけを採用します。
@@ -103,8 +106,10 @@ Bot起動
 │
 ├─ 📊 Daily Ranking（60秒tickで判定）
 │    毎日設定時刻以降かつ当日未投稿
-│      → LMArena Overall / Coding・AA Intelligence / AA Coding（AA_API_KEY設定時）と OpenRouterカタログを並列取得（Overallはカテゴリ行が揃うまで冒頭ページ、AAは全ページ結合／カタログ取得は失敗時は価格なしで続行）
-│      → data/<ボード>.json の前回ランキングと比較
+│      → LMArena Overall / Coding・AA Intelligence / AA Coding（AA_API_KEY設定時）を並列取得（Overallはカテゴリ行が揃うまで冒頭ページ、AAは全ページ結合）
+│      → data/<ボード>.json の前回ランキングと比較し、全ボードが変動なしかつ取得失敗ゼロなら
+│        成功ボードのスナップショットと last-posted.json だけ記録して投稿省略（OpenRouter呼び出しもなし）
+│      → 変動または失敗があれば OpenRouterカタログも取得（失敗時は価格なしで続行）
 │      → Embed生成・投稿 → 成功したボードだけ保存 → last-posted.json記録
 │
 └─ 🚀 New Model Alert（起動時 + ALERT_POLL_MINUTESごと）

@@ -172,6 +172,20 @@ describe("Scheduler", () => {
     expect(harness.store.loadRanking("aa-intelligence")).toBeUndefined();
   });
 
+  it("posts the first day and stays silent once the boards stop changing", async () => {
+    const harness = createHarness();
+    await harness.scheduler.tick();
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.store.loadLastPosted()?.dateKey).toBe("2026-08-16");
+
+    // Next day, identical source data: the digest stays quiet but the day
+    // flag advances so the scheduler does not retry every tick.
+    harness.setNow(new Date("2026-08-17T00:30:00.000Z"));
+    await harness.scheduler.tick();
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.store.loadLastPosted()?.dateKey).toBe("2026-08-17");
+  });
+
   it("does not post twice on the same day", async () => {
     const harness = createHarness();
     await harness.scheduler.tick();

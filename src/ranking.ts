@@ -12,7 +12,8 @@ import type {
   EmbedPayload,
   RankedModel,
   RankingBoard,
-  RankingEmbedMeta
+  RankingEmbedMeta,
+  RankingSnapshot
 } from "./types.js";
 
 export interface RankingDeps {
@@ -38,11 +39,13 @@ export interface RankingResult {
 }
 
 /**
- * Fetches every configured board plus the OpenRouter pricing catalog in
- * parallel, posts the daily ranking embed, then persists the boards that
- * succeeded. A failed board is reported inside the embed and keeps its
- * previous snapshot so the next comparison stays meaningful; a failed
- * pricing fetch only costs the prices, never the post itself.
+ * Fetches every configured board in parallel, then posts the daily ranking
+ * embed only when something changed: any board's entity set or ranks moved
+ * against its snapshot, or any board fetch failed. A quiet day still saves
+ * fresh snapshots and the day flag but posts nothing — and fetches no pricing
+ * catalog. A failed board is reported inside the embed and keeps its previous
+ * snapshot so the next comparison stays meaningful; a failed pricing fetch
+ * only costs the prices, never the post itself.
  */
 export async function runDailyRanking(deps: RankingDeps): Promise<RankingResult> {
   const now = deps.now?.() ?? new Date();
@@ -60,13 +63,10 @@ export async function runDailyRanking(deps: RankingDeps): Promise<RankingResult>
     deps.logger.info("ranking boards skipped; source not configured", { boards: skipped });
   }
 
-  const [results, pricingCatalog] = await Promise.all([
-    Promise.allSettled(specs.map((spec) => spec.fetch())),
-    fetchPricingCatalog(deps)
-  ]);
+  const results = await Promise.allSettled(specs.map((spec) => spec.fetch()));
 
-  const views: BoardView[] = [];
-  const succeeded: Array<{ board: RankingBoard; entries: RankedModel[] }> = [];
+  const succeeded = new Map<RankingBoard, { entries: RankedModel[]; previous?: RankingSnapshot }>();
+  const changedBoards: RankingBoard[] = [];
   const boards: Partial<Record<RankingBoard, "ok" | "failed">> = {};
   results.forEach((result, index) => {
     const spec = specs[index];
@@ -74,33 +74,53 @@ export async function runDailyRanking(deps: RankingDeps): Promise<RankingResult>
     if (result.status === "fulfilled") {
       boards[spec.board] = "ok";
       const previous = deps.store.loadRanking(spec.board);
-      const prices = pricingCatalog
-        ? resolveRankingPricing(pricingCatalog, result.value.map((entry) => entry.name))
-        : undefined;
-      views.push({
-        board: spec.board,
-        title: spec.displayName,
-        emoji: spec.emoji,
-        entries: compareWithPrevious(result.value, previous, prices)
-      });
-      succeeded.push({ board: spec.board, entries: result.value });
+      if (rankingChanged(result.value, previous)) changedBoards.push(spec.board);
+      succeeded.set(spec.board, { entries: result.value, ...(previous ? { previous } : {}) });
     } else {
       boards[spec.board] = "failed";
       deps.logger.error("ranking fetch failed", {
         leaderboard: spec.leaderboardId,
         ...errorFields(result.reason)
       });
-      views.push({
-        board: spec.board,
-        title: spec.displayName,
-        emoji: spec.emoji
-      });
     }
   });
 
+  // A failed board always posts — fetch trouble is worth surfacing even when
+  // the surviving boards are unchanged.
+  const anyFailed = Object.values(boards).includes("failed");
+  if (!anyFailed && changedBoards.length === 0) {
+    const savedAt = now.toISOString();
+    for (const [board, { entries }] of succeeded) {
+      deps.store.saveRanking(board, entries, savedAt);
+    }
+    deps.store.saveLastPosted(dateKey, savedAt);
+    deps.logger.info("daily ranking unchanged; skipped posting", {
+      dateKey,
+      boards,
+      ...(skipped.length > 0 ? { skipped } : {})
+    });
+    return { dateKey, posted: false, boards, skipped };
+  }
+
   // Unconditional: returns {} when no source ran, so the embed keeps its
   // meta-less shape whenever nothing succeeded.
-  const meta: RankingEmbedMeta = await embedMeta();
+  const [pricingCatalog, meta] = await Promise.all([fetchPricingCatalog(deps), embedMeta()]);
+
+  const views: BoardView[] = specs.map((spec) => {
+    const outcome = succeeded.get(spec.board);
+    if (!outcome) {
+      return { board: spec.board, title: spec.displayName, emoji: spec.emoji };
+    }
+    const prices = pricingCatalog
+      ? resolveRankingPricing(pricingCatalog, outcome.entries.map((entry) => entry.name))
+      : undefined;
+    return {
+      board: spec.board,
+      title: spec.displayName,
+      emoji: spec.emoji,
+      entries: compareWithPrevious(outcome.entries, outcome.previous, prices)
+    };
+  });
 
   // A send failure propagates to the caller: nothing is saved, so the next
   // scheduler tick retries the whole ranking for the same day.
@@ -109,7 +129,7 @@ export async function runDailyRanking(deps: RankingDeps): Promise<RankingResult>
   );
 
   const savedAt = now.toISOString();
-  for (const { board, entries } of succeeded) {
+  for (const [board, { entries }] of succeeded) {
     deps.store.saveRanking(board, entries, savedAt);
   }
   deps.store.saveLastPosted(dateKey, savedAt);
@@ -119,6 +139,19 @@ export async function runDailyRanking(deps: RankingDeps): Promise<RankingResult>
     ...(skipped.length > 0 ? { skipped } : {})
   });
   return { dateKey, posted: true, boards, skipped };
+}
+
+/**
+ * A board changed when its entity set gained or lost members or any member's
+ * rank moved. A board with no snapshot yet counts as changed, so a first run
+ * (or a newly enabled board) posts once to establish itself. Score-only drift
+ * keeps the day quiet: ordering and composition are what the digest reports.
+ */
+function rankingChanged(entries: RankedModel[], previous?: RankingSnapshot): boolean {
+  if (!previous) return true;
+  const previousRanks = new Map(previous.entries.map((entry) => [entry.entityKey, entry.rank]));
+  if (previousRanks.size !== entries.length) return true;
+  return entries.some((entry) => previousRanks.get(entry.entityKey) !== entry.rank);
 }
 
 /**

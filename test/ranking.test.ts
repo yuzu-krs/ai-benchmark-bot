@@ -274,6 +274,92 @@ describe("runDailyRanking", () => {
     expect(value).toContain("🆕 NEW");
   });
 
+  it("stays silent and still records the day when no board changed", async () => {
+    const harness = createHarness(["model-a", "model-b"], ["model-x", "model-y"]);
+    // Same names and ranks as the fresh fetch; only the scores differ.
+    harness.store.saveRanking(
+      "lmarena-overall",
+      previousEntries(["model-a", "model-b"]),
+      "2026-08-15T22:00:00.000Z"
+    );
+    harness.store.saveRanking(
+      "lmarena-coding",
+      previousEntries(["model-x", "model-y"]),
+      "2026-08-15T22:00:00.000Z"
+    );
+
+    const result = await runWith(harness);
+
+    expect(result.posted).toBe(false);
+    expect(harness.sent).toHaveLength(0);
+    expect(harness.store.loadLastPosted()?.dateKey).toBe("2026-08-16");
+    // Snapshots still advance so tomorrow compares against today's data.
+    expect(harness.store.loadRanking("lmarena-overall")?.savedAt).toBe("2026-08-16T07:00:30.000Z");
+    // Quiet days fetch no pricing catalog.
+    expect(harness.requests.filter((url) => url.includes("openrouter.ai"))).toHaveLength(0);
+  });
+
+  it("posts when a rank swaps even though every board succeeds", async () => {
+    const harness = createHarness(["model-a", "model-b"], ["model-x", "model-y"]);
+    harness.store.saveRanking(
+      "lmarena-overall",
+      previousEntries(["model-b", "model-a"]),
+      "2026-08-15T22:00:00.000Z"
+    );
+    harness.store.saveRanking(
+      "lmarena-coding",
+      previousEntries(["model-x", "model-y"]),
+      "2026-08-15T22:00:00.000Z"
+    );
+
+    const result = await runWith(harness);
+
+    expect(result.posted).toBe(true);
+    expect(harness.sent).toHaveLength(1);
+    const overall = harness.sent[0]!.fields[0]!.value;
+    expect(overall).toContain("⬆️ +1");
+    expect(overall).toContain("⬇️ -1");
+  });
+
+  it("posts when a previously ranked entry drops out", async () => {
+    const harness = createHarness(["model-a", "model-b"], ["model-x"]);
+    harness.store.saveRanking(
+      "lmarena-overall",
+      previousEntries(["model-gone", "model-a", "model-b"]),
+      "2026-08-15T22:00:00.000Z"
+    );
+
+    const result = await runWith(harness);
+
+    expect(result.posted).toBe(true);
+    expect(harness.sent).toHaveLength(1);
+  });
+
+  it("posts when a board fails even if every surviving board is unchanged", async () => {
+    const harness = createHarness(["model-a", "model-b"], ["model-x", "model-y"]);
+    harness.store.saveRanking(
+      "lmarena-overall",
+      previousEntries(["model-a", "model-b"]),
+      "2026-08-15T22:00:00.000Z"
+    );
+    harness.store.saveRanking(
+      "lmarena-coding",
+      previousEntries(["model-x", "model-y"]),
+      "2026-08-15T22:00:00.000Z"
+    );
+    harness.setResponse(
+      "lmarena-coding",
+      () => Promise.resolve(new Response("server error", { status: 500 }))
+    );
+
+    const result = await runWith(harness);
+
+    expect(result.posted).toBe(true);
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.sent[0]!.fields[0]!.value).toContain("➖");
+    expect(harness.sent[0]!.fields[1]!.value).toBe("⚠️ ランキングを取得できませんでした。");
+  });
+
   it("keeps posting when only one board fails, and preserves that board's snapshot", async () => {
     const harness = createHarness(["model-a"], ["model-x"]);
     harness.store.saveRanking(
