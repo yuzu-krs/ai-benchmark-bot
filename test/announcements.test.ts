@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseAnthropicRss } from "../src/announcements/anthropic.js";
 import { parseDeepSeekHtml } from "../src/announcements/deepseek.js";
-import { parseGoogleChangelogHtml } from "../src/announcements/google.js";
+import { parseGoogleChangelogMarkdown } from "../src/announcements/google.js";
 import { parseHuggingFaceModelList } from "../src/announcements/huggingface.js";
 import { parseMistralRss } from "../src/announcements/mistral.js";
 import { parseOpenAiMarkdown } from "../src/announcements/openai.js";
@@ -179,19 +179,44 @@ describe("official announcement fixture parsers", () => {
     expect(editedModelEntry?.key).toBe(originalModelEntry?.key);
   });
 
-  it("parses Google changelog cards and excludes deprecations", () => {
-    const raw = parseGoogleChangelogHtml(fixture("google.html"));
+  it("parses Google changelog Markdown entries and excludes deprecations", () => {
+    const raw = parseGoogleChangelogMarkdown(fixture("google.md"));
     const items = buildAnnouncementItems("google", raw);
-    expect(raw).toHaveLength(2);
-    expect(items).toHaveLength(1);
+    // Four entries: the group label and the entry-free day are not entries.
+    expect(raw).toHaveLength(4);
+    expect(raw[0]).toMatchObject({
+      title: "Gemini 3.7 Flash generally available (GA)",
+      url: "https://aistudio.google.com/docs/models/gemini-3.7-flash",
+      publishedAt: "2026-08-13T00:00:00.000Z",
+      modelIdHints: ["gemini-3.7-flash", "gemini-3.7-flash-lite"]
+    });
+    // Wrapped lines, nested bullets and later paragraphs belong to the one entry.
+    expect(raw[0]?.summary).toBe(
+      "Gemini 3.7 Flash generally available (GA): Released our coding and agentic model. " +
+        "gemini-3.7-flash is production-ready. gemini-3.7-flash-lite is production-ready. " +
+        "See the model page to get started."
+    );
+    // Hyphens survive, so a model id read from the summary is still a model id.
+    expect(raw[1]?.summary).toBe(
+      "Deprecation announcement: gemini-2.0-old will be shut down on September 30, 2026."
+    );
+    // A left-margin group label closes the previous entry instead of joining it.
+    expect(raw[2]?.title).toBe("GenerateContent is a single unified endpoint for chat and text");
+    expect(raw[2]?.url).toBe("https://aistudio.google.com/docs/changelog#08-13-2026");
+
+    expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({
       confidence: "confirmed",
       modality: "coding",
       stage: "general_availability"
     });
-    expect(items[0]?.url).toBe(
-      "https://ai.google.dev/gemini-api/docs/models/gemini-3.7-flash"
-    );
+    expect(items[0]?.url).toBe("https://aistudio.google.com/docs/models/gemini-3.7-flash");
+    // The model page wins over the announcement link, and no bare "gemini-4" appears.
+    expect(items[1]).toMatchObject({
+      title: "New frontier model",
+      url: "https://aistudio.google.com/docs/models/gemini-4-carbon",
+      modelIds: ["gemini-4-carbon"]
+    });
   });
 
   it("parses Mistral RSS and ignores general product news", () => {
@@ -278,7 +303,15 @@ describe("official announcement fixture parsers", () => {
   });
 
   it("fails closed when the official document shape disappears", () => {
-    expect(() => parseGoogleChangelogHtml("<html></html>")).toThrow(/headings/);
+    expect(() => parseGoogleChangelogMarkdown("# Release notes")).toThrow(/sections/);
+    expect(() =>
+      parseGoogleChangelogMarkdown('# Release notes\n\n## Undated  {% id="x" %}\n\n*   entry')
+    ).toThrow(/sections/);
+    expect(() =>
+      parseGoogleChangelogMarkdown(
+        '# Release notes\n\n## December 4, 2026  {% id="12-04-2026" %}\n\nNo API changes today.'
+      )
+    ).toThrow(/entries/);
     expect(() => parseOpenAiMarkdown("# Just a title")).toThrow(/sections/);
     expect(() => parseXaiMarkdown("# Release notes")).toThrow(/entries/);
     expect(() => parseZaiHtml("<html></html>")).toThrow(/entries/);

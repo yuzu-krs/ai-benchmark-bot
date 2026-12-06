@@ -35,7 +35,7 @@ OpenAI / Anthropic / Google / xAI / Mistral / DeepSeek / Z.ai / Qwen / Moonshot 
 | --- | --- | --- |
 | OpenAI | `developers.openai.com/api/docs/changelog` | Markdown |
 | Anthropic | `platform.claude.com/docs/en/release-notes/feed.xml` | RSS |
-| Google | `ai.google.dev/gemini-api/docs/changelog` | HTML |
+| Google | `aistudio.google.com/docs/changelog.md` | Markdown |
 | xAI | `docs.x.ai/developers/release-notes` | Markdown |
 | Mistral | `mistral.ai/news/rss` | RSS |
 | DeepSeek | `api-docs.deepseek.com/updates` | HTML |
