@@ -30,12 +30,12 @@ describe("StateStore", () => {
   it("round-trips the AA boards under their own filenames", () => {
     const { store, dir } = newStore();
     store.saveRanking("aa-intelligence", [entry(1)], "2026-08-16T00:00:00.000Z");
-    store.saveRanking("aa-coding", [entry(1), entry(2)], "2026-08-16T00:00:00.000Z");
+    store.saveRanking("aa-engineering", [entry(1), entry(2)], "2026-08-16T00:00:00.000Z");
     expect(store.loadRanking("aa-intelligence")?.entries).toHaveLength(1);
-    expect(store.loadRanking("aa-coding")?.entries).toHaveLength(2);
+    expect(store.loadRanking("aa-engineering")?.entries).toHaveLength(2);
     // The board key is the whole filename: no source prefix is prepended.
     expect(existsSync(join(dir, "aa-intelligence.json"))).toBe(true);
-    expect(existsSync(join(dir, "aa-coding.json"))).toBe(true);
+    expect(existsSync(join(dir, "aa-engineering.json"))).toBe(true);
   });
 
   it("reads LMArena snapshots from the pre-registry filenames", () => {

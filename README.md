@@ -10,9 +10,9 @@ LMArena / Artificial Analysis のランキングを毎日1回（1Embedに最大4
 
 ### 📊 Daily Ranking
 
-毎日 `DIGEST_HOUR:DIGEST_MINUTE`（既定 07:00 Asia/Tokyo）に、次の5ボードそれぞれのTOP10を1つのEmbedで投稿します。ただし投稿するのは**前回と比べて変動があった日だけ**です。
+毎日 `DIGEST_HOUR:DIGEST_MINUTE`（既定 07:00 Asia/Tokyo）に、次の4ボードそれぞれのTOP10を1つのEmbedで投稿します。ただし投稿するのは**前回と比べて変動があった日だけ**です。
 
-`🏆 LMArena Overall` → `💻 LMArena Coding` → `🧠 AA Intelligence` → `🛠️ AA Coding`（`AA_API_KEY` 設定時）
+`🏆 LMArena Overall` → `💻 LMArena Coding` → `🧠 AA Intelligence` → `🛠️ AA Engineering`（`AA_API_KEY` 設定時）
 
 - 変動の判定はボード単位で、順位の入れ替わり・モデルの新規登場・圏外落ちのいずれかがあれば「変動あり」です。1つでも変動ボードがあれば全ボードをまとめて投稿します
 - スコアだけが動いて順位と顔ぶれが同じ日は変動なしとみなし、投稿を省略します（その日もスナップショットと当日フラグは更新されるため、毎分の再取得や翌日の比較崩れは起きません）
@@ -25,7 +25,7 @@ LMArena / Artificial Analysis のランキングを毎日1回（1Embedに最大4
 
 LMArenaのデータはHugging Face.datasets-server経由で公式dataset `lmarena-ai/leaderboard-dataset` から /rows で取得します（/filter はインデックス不具合で長期-downしていたため使いません）。Overallは `text_style_control` configの行データからカテゴリ `overall`（旧 `text`）を優先順にクライアント側で選択します。上流の一時的な5xx・429・タイムアウトは5秒→15秒のバックオフで3回まで自動リトライし、/rowsがロック中（501 "the dataset is currently locked"）でも `/first-rows`（キャッシュ配信・先頭100行）にフォールバックして当日分を取得します。同名モデルが複数行ある場合は最上位の行だけを採用します。
 
-🧠 AA Intelligence と 🛠️ AA Coding はArtificial Analysisの無料枠データです。`GET https://artificialanalysis.ai/api/v2/language/models/free` をヘッダ `x-api-key`（環境変数 `AA_API_KEY`）付きで取得します。レスポンスは約4ページに分かれているため `pagination` のカーソルを追跡して全ページ（上限8ページのハードキャップ）を結合し、途中で失敗した場合はそのボードを失敗扱いにします（部分的なTOP10は投稿しません）。APIはrankを返さないためスコア降順でクライアント側に採番し、未計測（null）の行はボードごとに除外します。差分比較のキーにはAPIが返す安定ID（UUID）を使うため、表示名が変わっても比較は崩れません。無料枠は約100リクエスト/24時間のレート制限がありますが、取得は1日1回・両ボードで同じレスポンスを共有するため十分な余裕があります。利用規約により、AAボードを含む投稿には毎回フッターに `データ: artificialanalysis.ai` の出典表記を表示します（`🧠 AA指数 0-100` の目盛り注記もフッターに併記）。`AA_API_KEY` を未設定にした場合はAAボードの2つだけが警告なしで省略され、残りのボードだけで投稿します。
+🧠 AA Intelligence と 🛠️ AA Engineering はArtificial Analysisの無料枠データです。AA Coding ボードはありません。Artificial Analysis が Coding Index を廃止して全モデル null を返すようになったため、コード系評価（Terminal-Bench 4.1 / FrontierCode-AA 2.0）を構成要素に含む Capability Index「Engineering Index」に差し替えたものです。`GET https://artificialanalysis.ai/api/v2/language/models/free` をヘッダ `x-api-key`（環境変数 `AA_API_KEY`）付きで取得します。レスポンスは約4ページに分かれているため `pagination` のカーソルを追跡して全ページ（上限8ページのハードキャップ）を結合し、途中で失敗した場合はそのボードを失敗扱いにします（部分的なTOP10は投稿しません）。APIはrankを返さないためスコア降順でクライアント側に採番し（同点はモデル名の昇順）、未計測（null）の行はボードごとに除外します。ボードの指数が全モデルで未計測（廃止された指数など）の場合も、空のランキングは投稿せず失敗扱いにします。差分比較のキーにはAPIが返す安定ID（UUID）を使うため、表示名が変わっても比較は崩れません。無料枠は約100リクエスト/24時間のレート制限がありますが、取得は1日1回・両ボードで同じレスポンスを共有するため十分な余裕があります。利用規約により、AAボードを含む投稿には毎回フッターに `データ: artificialanalysis.ai` の出典表記を表示します（`🧠 AA指数 0-100` の目盛り注記もフッターに併記）。`AA_API_KEY` を未設定にした場合はAAボードの2つだけが警告なしで省略され、残りのボードだけで投稿します。
 
 ### 🚀 New Model Alert
 
@@ -81,7 +81,7 @@ Botの招待に必要な権限は `View Channel` / `Send Messages` / `Embed Link
 | `DATA_DIR` | `./data` | 状態JSONの保存先 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `HUGGINGFACE_TOKEN` | — | 任意。LMArena取得のレート制限緩和 |
-| `AA_API_KEY` | — | 任意。設定すると Artificial Analysis の Intelligence / Coding ボードを追加（未設定でも LMArena は従来どおり投稿） |
+| `AA_API_KEY` | — | 任意。設定すると Artificial Analysis の Intelligence / Engineering ボードを追加（未設定でも LMArena は従来どおり投稿） |
 
 価格取得（OpenRouter）は公開APIのため認証情報は不要です。
 
@@ -92,7 +92,7 @@ data/
 ├─ lmarena-overall.json     # 前回のOverall TOP10（差分比較用）
 ├─ lmarena-coding.json      # 前回のCoding TOP10
 ├─ aa-intelligence.json     # 前回のAA Intelligence TOP10（AA_API_KEY設定時）
-├─ aa-coding.json           # 前回のAA Coding TOP10（AA_API_KEY設定時）
+├─ aa-engineering.json      # 前回のAA Engineering TOP10（AA_API_KEY設定時）
 ├─ seen-models.json         # 通知済みモデル（上限500件、古いものから削除）
 └─ last-posted.json         # Daily Rankingの当日投稿済みフラグ（二重投稿防止・起動時catch-up）
 ```
@@ -106,7 +106,7 @@ Bot起動
 │
 ├─ 📊 Daily Ranking（60秒tickで判定）
 │    毎日設定時刻以降かつ当日未投稿
-│      → LMArena Overall / Coding・AA Intelligence / AA Coding（AA_API_KEY設定時）を並列取得（Overallはカテゴリ行が揃うまで冒頭ページ、AAは全ページ結合）
+│      → LMArena Overall / Coding・AA Intelligence / AA Engineering（AA_API_KEY設定時）を並列取得（Overallはカテゴリ行が揃うまで冒頭ページ、AAは全ページ結合）
 │      → data/<ボード>.json の前回ランキングと比較し、全ボードが変動なしかつ取得失敗ゼロなら
 │        成功ボードのスナップショットと last-posted.json だけ記録して投稿省略（OpenRouter呼び出しもなし）
 │      → 変動または失敗があれば OpenRouterカタログも取得（失敗時は価格なしで続行）
@@ -130,7 +130,7 @@ npm run check # 型チェック
 ## データとライセンス
 
 - LMArena: 公式Hugging Face dataset（CC BY 4.0前提）。投稿には公式URLを添えます。
-- Artificial Analysis: Intelligence Index / Coding Index の無料枠データ。利用規約により、AAボードを含む投稿には毎回フッターに出典（[artificialanalysis.ai](https://artificialanalysis.ai/)）を表示します。
+- Artificial Analysis: Intelligence Index / Engineering Index の無料枠データ。利用規約により、AAボードを含む投稿には毎回フッターに出典（[artificialanalysis.ai](https://artificialanalysis.ai/)）を表示します。
 - 公式発表: タイトル・短い要約・URLのみを扱い、記事本文は保存しません。
 - OpenRouter: 公開APIのモデルメタデータ（価格・コンテキスト長）を短い引用として表示します。本BotはOpenRouterと非提携です。
 

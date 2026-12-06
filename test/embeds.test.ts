@@ -171,7 +171,7 @@ describe("daily ranking embed", () => {
           ["lmarena-overall", "LMArena Overall", "🏆"],
           ["lmarena-coding", "LMArena Coding", "💻"],
           ["aa-intelligence", "AA Intelligence", "🧠"],
-          ["aa-coding", "AA Coding", "🛠️"]
+          ["aa-engineering", "AA Engineering", "🛠️"]
         ] as const
       ).map(([board, title, emoji]) => ({ board, title, emoji, entries: comparisons })),
       now,

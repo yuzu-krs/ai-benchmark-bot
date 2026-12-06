@@ -10,7 +10,7 @@
       "model_creator": { "id": "creator-budget", "name": "Budget AI" },
       "evaluations": {
         "artificial_analysis_intelligence_index": 21.3,
-        "artificial_analysis_coding_index": 18.4
+        "artificial_analysis_engineering_index": 18.4
       },
       "pricing": { "output_token_price_usd": 0.00000012 },
       "performance": { "median_output_tokens_per_second": 88.5 }
@@ -22,7 +22,7 @@
       "model_creator": { "id": "creator-example", "name": "Example Labs" },
       "evaluations": {
         "artificial_analysis_intelligence_index": 65.7,
-        "artificial_analysis_coding_index": 62.4,
+        "artificial_analysis_engineering_index": 62.4,
         "artificial_analysis_agentic_index": 40.1
       },
       "pricing": { "output_token_price_usd": 0.000012 },
@@ -35,7 +35,7 @@
       "model_creator": { "id": "creator-null", "name": "Null AI" },
       "evaluations": {
         "artificial_analysis_intelligence_index": null,
-        "artificial_analysis_coding_index": 55.2
+        "artificial_analysis_engineering_index": 55.2
       }
     },
     {
@@ -51,7 +51,7 @@
       "model_creator": { "id": "creator-tie", "name": "Tie Labs" },
       "evaluations": {
         "artificial_analysis_intelligence_index": 48.0,
-        "artificial_analysis_coding_index": null
+        "artificial_analysis_engineering_index": null
       }
     },
     {
@@ -61,7 +61,7 @@
       "model_creator": { "id": "creator-tie", "name": "Tie Labs" },
       "evaluations": {
         "artificial_analysis_intelligence_index": 48.0,
-        "artificial_analysis_coding_index": 47.5
+        "artificial_analysis_engineering_index": 47.5
       }
     }
   ]

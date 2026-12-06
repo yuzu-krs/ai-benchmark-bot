@@ -38,7 +38,7 @@ function boardPage(names: string[]): unknown {
 function aaModel(
   id: string,
   name: string,
-  scores: { intelligence?: number; coding?: number }
+  scores: { intelligence?: number; engineering?: number }
 ): unknown {
   return {
     id,
@@ -47,7 +47,7 @@ function aaModel(
     model_creator: { id: "creator-1", name: "Example AI" },
     evaluations: {
       artificial_analysis_intelligence_index: scores.intelligence ?? null,
-      artificial_analysis_coding_index: scores.coding ?? null,
+      artificial_analysis_engineering_index: scores.engineering ?? null,
       artificial_analysis_agentic_index: null
     }
   };
@@ -66,8 +66,8 @@ function aaEnvelope(models: unknown[]): unknown {
 const DEFAULT_AA_MODELS = [
   aaModel("id-alpha", "aa-alpha", { intelligence: 65.7 }),
   aaModel("id-beta", "aa-beta", { intelligence: 60.1 }),
-  aaModel("id-code-1", "aa-code-1", { coding: 71.2 }),
-  aaModel("id-code-2", "aa-code-2", { coding: 66.6 })
+  aaModel("id-eng-1", "aa-eng-1", { engineering: 71.2 }),
+  aaModel("id-eng-2", "aa-eng-2", { engineering: 66.6 })
 ];
 
 type ResponseSlot = "lmarena-overall" | "lmarena-coding" | "openrouter" | "aa";
@@ -184,7 +184,7 @@ describe("runDailyRanking", () => {
         "lmarena-overall": "ok",
         "lmarena-coding": "ok"
       },
-      skipped: ["aa-intelligence", "aa-coding"]
+      skipped: ["aa-intelligence", "aa-engineering"]
     });
     expect(harness.sent).toHaveLength(1);
     const embed = harness.sent[0]!;
@@ -210,7 +210,7 @@ describe("runDailyRanking", () => {
         "lmarena-overall": "ok",
         "lmarena-coding": "ok",
         "aa-intelligence": "ok",
-        "aa-coding": "ok"
+        "aa-engineering": "ok"
       },
       skipped: []
     });
@@ -220,7 +220,7 @@ describe("runDailyRanking", () => {
       "🏆 LMArena Overall",
       "💻 LMArena Coding",
       "🧠 AA Intelligence",
-      "🛠️ AA Coding"
+      "🛠️ AA Engineering"
     ]);
     // Both AA boards share the memoized loader: the whole run costs one call.
     expect(harness.requests.filter((url) => url.includes("artificialanalysis.ai"))).toHaveLength(1);
@@ -232,10 +232,9 @@ describe("runDailyRanking", () => {
       ["aa-alpha", "aa-beta"]
     );
     expect(harness.store.loadRanking("aa-intelligence")?.entries[0]?.scoreDisplay).toBe("65.7");
-    expect(harness.store.loadRanking("aa-coding")?.entries.map((entry) => entry.name)).toEqual([
-      "aa-code-1",
-      "aa-code-2"
-    ]);
+    expect(
+      harness.store.loadRanking("aa-engineering")?.entries.map((entry) => entry.name)
+    ).toEqual(["aa-eng-1", "aa-eng-2"]);
     expect(harness.store.loadLastPosted()?.dateKey).toBe("2026-08-16");
   });
 
@@ -402,7 +401,7 @@ describe("runDailyRanking", () => {
       "lmarena-overall": "ok",
       "lmarena-coding": "ok",
       "aa-intelligence": "failed",
-      "aa-coding": "failed"
+      "aa-engineering": "failed"
     });
     const embed = harness.sent[0]!;
     expect(embed.fields[1]?.value).toBe("🥇 1. model-x · 1500 ➖");
@@ -466,7 +465,7 @@ describe("runDailyRanking", () => {
     expect(harness.store.loadRanking("lmarena-overall")).toBeUndefined();
     expect(harness.store.loadRanking("lmarena-coding")).toBeUndefined();
     expect(harness.store.loadRanking("aa-intelligence")).toBeUndefined();
-    expect(harness.store.loadRanking("aa-coding")).toBeUndefined();
+    expect(harness.store.loadRanking("aa-engineering")).toBeUndefined();
   });
 
   it("appends short prices to matching ranking lines only", async () => {
@@ -503,8 +502,8 @@ describe("runDailyRanking", () => {
         aaEnvelope([
           aaModel("id-alpha", "Vendor: aa-alpha", { intelligence: 65.7 }),
           aaModel("id-beta", "aa-beta", { intelligence: 60.1 }),
-          aaModel("id-code-1", "aa-code-1", { coding: 71.2 }),
-          aaModel("id-code-2", "aa-code-2", { coding: 66.6 })
+          aaModel("id-eng-1", "aa-eng-1", { engineering: 71.2 }),
+          aaModel("id-eng-2", "aa-eng-2", { engineering: 66.6 })
         ])
       )
     );
@@ -614,6 +613,6 @@ describe("runDailyRanking", () => {
     });
 
     const skipped = infos.find(({ message }) => /ranking boards skipped/.test(message));
-    expect(skipped?.fields.boards).toEqual(["aa-intelligence", "aa-coding"]);
+    expect(skipped?.fields.boards).toEqual(["aa-intelligence", "aa-engineering"]);
   });
 });

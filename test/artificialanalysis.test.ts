@@ -71,12 +71,12 @@ describe("AA board registry", () => {
       emoji: "🧠",
       scoreKey: "artificial_analysis_intelligence_index"
     });
-    expect(AA_BOARDS.coding).toMatchObject({
-      board: "coding",
-      leaderboardId: "aa-coding",
-      displayName: "AA Coding",
+    expect(AA_BOARDS.engineering).toMatchObject({
+      board: "engineering",
+      leaderboardId: "aa-engineering",
+      displayName: "AA Engineering",
       emoji: "🛠️",
-      scoreKey: "artificial_analysis_coding_index"
+      scoreKey: "artificial_analysis_engineering_index"
     });
   });
 });
@@ -94,7 +94,7 @@ describe("Artificial Analysis page parsing", () => {
       creatorName: "Example Labs",
       scores: {
         artificial_analysis_intelligence_index: 65.7,
-        artificial_analysis_coding_index: 62.4,
+        artificial_analysis_engineering_index: 62.4,
         artificial_analysis_agentic_index: 40.1
       }
     });
@@ -117,7 +117,7 @@ describe("Artificial Analysis page parsing", () => {
     const parsed = parseArtificialAnalysisPage(page1());
     const byName = new Map(parsed.models.map((entry) => [entry.name, entry]));
     expect(byName.get("Nullmind 3")?.scores).toEqual({
-      artificial_analysis_coding_index: 55.2
+      artificial_analysis_engineering_index: 55.2
     });
     expect(byName.get("Baremetal 2")?.scores).toEqual({});
     expect(byName.get("Zeta Tie")?.scores).toEqual({
@@ -163,10 +163,10 @@ describe("collectArtificialAnalysisTop", () => {
       "Early Budget 1"
     ]);
     expect(intelligence.map((entry) => entry.rank)).toEqual([1, 2, 3, 4]);
-    const coding = collectArtificialAnalysisTop(models, "coding", 10);
-    // Nullmind has no intelligence index, Zeta Tie no coding index: each
+    const engineering = collectArtificialAnalysisTop(models, "engineering", 10);
+    // Nullmind has no intelligence index, Zeta Tie no engineering index: each
     // missing score removes the model from exactly its own board.
-    expect(coding.map((entry) => entry.name)).toEqual([
+    expect(engineering.map((entry) => entry.name)).toEqual([
       "Fable 5.1",
       "Nullmind 3",
       "Alpha Tie",
@@ -243,6 +243,15 @@ describe("collectArtificialAnalysisTop", () => {
     expect(() => collectArtificialAnalysisTop(models, "intelligence", 0)).toThrow(/topN/);
     expect(() => collectArtificialAnalysisTop(models, "intelligence", 201)).toThrow(/topN/);
   });
+
+  it("fails the board, naming the column, when no model reports its index", () => {
+    // A retired index is null on every model: the board must fail closed with
+    // a message that says which column is missing, never post an empty board.
+    const retired = [model("id-unmeasured", "Unmeasured", { [INTELLIGENCE]: 50 })];
+    expect(() => collectArtificialAnalysisTop(retired, "engineering", 10)).toThrow(
+      /aa-engineering .*produced no ranked entries: no model reports artificial_analysis_engineering_index/
+    );
+  });
 });
 
 describe("fetchArtificialAnalysisTop", () => {
@@ -293,16 +302,19 @@ describe("fetchArtificialAnalysisTop", () => {
       scoreDisplay: "65.7"
     });
 
-    const coding = await fetchArtificialAnalysisTop("coding", { apiKey: "aa_test_key", fetchFn });
-    // For the coding board the page-2 row (64.0) is the higher one.
-    expect(coding.map((entry) => entry.name)).toEqual([
+    const engineering = await fetchArtificialAnalysisTop("engineering", {
+      apiKey: "aa_test_key",
+      fetchFn
+    });
+    // For the engineering board the page-2 row (64.0) is the higher one.
+    expect(engineering.map((entry) => entry.name)).toEqual([
       "Apex Reasoner 9",
       "Fable 5.1",
       "Nullmind 3",
       "Alpha Tie",
       "Early Budget 1"
     ]);
-    expect(coding.find((entry) => entry.name === "Fable 5.1")).toMatchObject({ score: 64 });
+    expect(engineering.find((entry) => entry.name === "Fable 5.1")).toMatchObject({ score: 64 });
   });
 
   it("fails closed when has_more outlives the page cap", async () => {
@@ -372,7 +384,7 @@ describe("fetchArtificialAnalysisTop", () => {
       return new Response("forbidden", { status: 403 });
     }) as typeof fetch;
     await expect(
-      fetchArtificialAnalysisTop("coding", { apiKey: "aa_bad_key", fetchFn: forbiddenFetch })
+      fetchArtificialAnalysisTop("engineering", { apiKey: "aa_bad_key", fetchFn: forbiddenFetch })
     ).rejects.toThrow(/AA_API_KEY.*403|403.*AA_API_KEY/s);
     expect(forbiddenCalls).toBe(1);
   });

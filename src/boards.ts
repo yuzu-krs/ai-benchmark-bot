@@ -19,7 +19,7 @@ export const ALL_RANKING_BOARDS: readonly RankingBoard[] = [
   "lmarena-overall",
   "lmarena-coding",
   "aa-intelligence",
-  "aa-coding"
+  "aa-engineering"
 ];
 
 /** TOP display size shared by every board. */
@@ -62,7 +62,7 @@ const LMARENA_RANKING_BOARDS = {
 
 const AA_RANKING_BOARDS = {
   intelligence: "aa-intelligence",
-  coding: "aa-coding"
+  engineering: "aa-engineering"
 } satisfies Record<AaBoard, RankingBoard>;
 
 /** Presentation-only emojis carried over from the pre-registry ranking. */

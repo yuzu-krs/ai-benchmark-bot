@@ -31,7 +31,7 @@ export type RankingBoard =
   | "lmarena-overall"
   | "lmarena-coding"
   | "aa-intelligence"
-  | "aa-coding";
+  | "aa-engineering";
 
 /** Source-provided context rendered into the daily embed. */
 export interface RankingEmbedMeta {

@@ -51,17 +51,17 @@ function aaModelsResponse(): Response {
           model_creator: { id: "creator-1", name: "Example AI" },
           evaluations: {
             artificial_analysis_intelligence_index: 65.7,
-            artificial_analysis_coding_index: null,
+            artificial_analysis_engineering_index: null,
             artificial_analysis_agentic_index: null
           }
         },
         {
-          id: "id-code-1",
-          name: "aa-code-1",
+          id: "id-eng-1",
+          name: "aa-eng-1",
           model_creator: { id: "creator-1", name: "Example AI" },
           evaluations: {
             artificial_analysis_intelligence_index: null,
-            artificial_analysis_coding_index: 71.2,
+            artificial_analysis_engineering_index: 71.2,
             artificial_analysis_agentic_index: null
           }
         }
@@ -156,7 +156,7 @@ describe("Scheduler", () => {
       "🏆 LMArena Overall",
       "💻 LMArena Coding",
       "🧠 AA Intelligence",
-      "🛠️ AA Coding"
+      "🛠️ AA Engineering"
     ]);
     // Both AA boards read one memoized loader.
     expect(harness.counts.aaRequests).toBe(1);

@@ -6,14 +6,15 @@ import type { RankedModel } from "./types.js";
 /**
  * Stable internal board id. Also the state-file key (`aa-<board>.json`), so it
  * must never change once released; source-side identifiers live only in
- * AA_BOARDS below.
+ * AA_BOARDS below. There is no `coding` board: Artificial Analysis retired its
+ * Coding Index, so `engineering` took that slot.
  */
-export type AaBoard = "intelligence" | "coding";
+export type AaBoard = "intelligence" | "engineering";
 
 /** The index columns Artificial Analysis publishes per model evaluation. */
 export type AaScoreKey =
   | "artificial_analysis_intelligence_index"
-  | "artificial_analysis_coding_index"
+  | "artificial_analysis_engineering_index"
   | "artificial_analysis_agentic_index";
 
 export interface AaBoardSpec {
@@ -40,12 +41,12 @@ export const AA_BOARDS: Readonly<Record<AaBoard, AaBoardSpec>> = {
     emoji: "🧠",
     scoreKey: "artificial_analysis_intelligence_index"
   },
-  coding: {
-    board: "coding",
-    leaderboardId: "aa-coding",
-    displayName: "AA Coding",
+  engineering: {
+    board: "engineering",
+    leaderboardId: "aa-engineering",
+    displayName: "AA Engineering",
     emoji: "🛠️",
-    scoreKey: "artificial_analysis_coding_index"
+    scoreKey: "artificial_analysis_engineering_index"
   }
 };
 
@@ -61,7 +62,7 @@ export const ARTIFICIAL_ANALYSIS_ATTRIBUTION_URL = "https://artificialanalysis.a
 
 const AA_SCORE_KEYS = [
   "artificial_analysis_intelligence_index",
-  "artificial_analysis_coding_index",
+  "artificial_analysis_engineering_index",
   "artificial_analysis_agentic_index"
 ] as const;
 
@@ -83,13 +84,14 @@ export interface ArtificialAnalysisPage extends ArtificialAnalysisModelList {
 }
 
 // The envelope is strict (data array + pagination.has_more are the load-bearing
-// contract), the rows are lenient (every evaluation column may be absent or
-// null — roughly 40% of the free tier has no coding index yet). Extra columns
-// stay parseable via passthrough but are not carried into the mapped models.
+// contract), the rows are lenient: every evaluation column may be absent or
+// null — for a model not measured on that index, or for a retired index (the
+// Coding and Agentic Indexes are null on every model). Extra columns stay
+// parseable via passthrough but are not carried into the mapped models.
 const aaEvaluationsSchema = z
   .object({
     artificial_analysis_intelligence_index: z.number().finite().nullable().optional(),
-    artificial_analysis_coding_index: z.number().finite().nullable().optional(),
+    artificial_analysis_engineering_index: z.number().finite().nullable().optional(),
     artificial_analysis_agentic_index: z.number().finite().nullable().optional()
   })
   .passthrough();
@@ -209,8 +211,11 @@ export function collectArtificialAnalysisTop(
     .slice(0, topN)
     .map((entry, index) => toRankedModel(entry.model, entry.score, index + 1));
   if (entries.length === 0) {
+    // A model that loads fine but yields nothing means the index itself is
+    // gone upstream, so name the column instead of reading like an outage.
     throw new Error(
-      `Artificial Analysis ${spec.leaderboardId} (${source}) produced no ranked entries`
+      `Artificial Analysis ${spec.leaderboardId} (${source}) produced no ranked entries: ` +
+        `no model reports ${spec.scoreKey} (the index may have been retired upstream)`
     );
   }
   return entries;
