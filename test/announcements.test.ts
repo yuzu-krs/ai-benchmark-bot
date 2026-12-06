@@ -211,13 +211,27 @@ describe("official announcement fixture parsers", () => {
       stage: "general_availability"
     });
     expect(items[0]?.url).toBe("https://aistudio.google.com/docs/models/gemini-3.7-flash");
-    // The model page wins over the announcement link, and no bare "gemini-4" appears.
+    // The model page wins over the announcement link, and the spaced name in
+    // the title resolves to the one complete id instead of a bare "gemini-4".
     expect(items[1]).toMatchObject({
-      title: "New frontier model",
+      title: "Gemini 4 Carbon (gemini-4-carbon) generally available (GA)",
       url: "https://aistudio.google.com/docs/models/gemini-4-carbon",
+      confidence: "confirmed",
+      stage: "general_availability",
       modelIds: ["gemini-4-carbon"]
     });
   });
+
+  it.each(["Argon", "Carbon", "Hydrogen", "Neon"])(
+    "reads Gemini 4 %s written with spaces as one model id",
+    (name) => {
+      const result = classifyAnnouncement(
+        `Gemini 4 ${name} generally available`,
+        `Gemini 4 ${name} is now generally available.`
+      );
+      expect(result?.modelIds).toEqual([`gemini-4-${name.toLowerCase()}`]);
+    }
+  );
 
   it("parses Mistral RSS and ignores general product news", () => {
     const raw = parseMistralRss(fixture("mistral.xml"));

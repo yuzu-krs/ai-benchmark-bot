@@ -23,7 +23,8 @@ This page documents updates to the Gemini API.
 
 ## August 12, 2026  {% id="08-12-2026" %}
 
-*   **New frontier model**: `gemini-4-carbon` is generally available (GA).
+*   **Gemini 4 Carbon (`gemini-4-carbon`) generally available
+    (GA)**: Released Gemini 4 Carbon (`gemini-4-carbon`), our frontier model.
     Read the [announcement](https://developers.googleblog.com/gemini-4-carbon)
     and the [model page](/docs/models/gemini-4-carbon).
 

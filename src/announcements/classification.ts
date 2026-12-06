@@ -37,7 +37,7 @@ const ID_SUFFIX = "[a-z0-9]+(?:\\.[a-z0-9]+)*";
 const MODEL_TOKEN_SOURCE = [
   `gpt[-\\s]?\\d+(?:\\.\\d+)*(?:-${ID_SUFFIX}){0,4}`,
   `claude(?:[-\\s](?:opus|sonnet|haiku|fable|mythos))?[-\\s]?\\d+(?:\\.\\d+)*(?:-${ID_SUFFIX}){0,4}`,
-  `gemini[-\\s]?\\d+(?:\\.\\d+)*(?:[-\\s](?:flash(?:-lite)?|pro|ultra|nano|robotics(?:-er)?|omni)){0,2}(?:-${ID_SUFFIX}){0,3}`,
+  `gemini[-\\s]?\\d+(?:\\.\\d+)*(?:[-\\s](?:flash(?:-lite)?|pro|ultra|nano|robotics(?:-er)?|omni|carbon|neon|argon|hydrogen)){0,2}(?:-${ID_SUFFIX}){0,3}`,
   `grok[-\\s]?\\d+(?:\\.\\d+)*(?:-${ID_SUFFIX}){0,4}`,
   `deepseek[-\\s]?[rv]?\\d+(?:\\.\\d+)*(?:-${ID_SUFFIX}){0,4}`,
   `glm[-\\s]?\\d+(?:\\.\\d+)*v?(?:-${ID_SUFFIX}){0,4}`,
