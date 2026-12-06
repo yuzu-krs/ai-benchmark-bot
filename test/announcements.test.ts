@@ -233,6 +233,26 @@ describe("official announcement fixture parsers", () => {
     }
   );
 
+  it.each([
+    [
+      "Launched Gemini 3.1 Flash-Lite Preview, the first Flash-Lite model in the Gemini 3 series",
+      ["gemini-3.1-flash-lite"]
+    ],
+    [
+      "Released gemini-2.5-flash-lite, our fast, low-cost, high-performance Gemini 2.5 model",
+      ["gemini-2.5-flash-lite"]
+    ],
+    [
+      "Launched the first Gemini 3 series model, gemini-3-pro-preview. Read the Gemini 3 Developer Guide for migration.",
+      ["gemini-3-pro-preview"]
+    ],
+    // With nothing narrower in the entry, the bare token is the model.
+    ["The GPT-5 family is now generally available", ["gpt-5"]],
+    ["GPT-5.5 and GPT-5.5-mini are now generally available", ["gpt-5.5", "gpt-5.5-mini"]]
+  ] as const)("keeps family mentions out of the model ids: %s", (summary, expected) => {
+    expect(classifyAnnouncement("Model release update", summary)?.modelIds).toEqual(expected);
+  });
+
   it("parses Mistral RSS and ignores general product news", () => {
     const raw = parseMistralRss(fixture("mistral.xml"));
     const items = buildAnnouncementItems("mistral", raw);

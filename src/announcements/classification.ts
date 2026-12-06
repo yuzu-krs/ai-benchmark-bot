@@ -55,6 +55,12 @@ const MODEL_PATTERN = new RegExp(`\\b(?:${MODEL_TOKEN_SOURCE})\\b`, "i");
 const MODEL_SCAN_PATTERN = new RegExp(`\\b(?:${MODEL_TOKEN_SOURCE})\\b`, "gi");
 const EXPLICIT_ID_PATTERN =
   /^(?:[a-z][a-z0-9_.]*)(?:[-:][a-z0-9_.]+)+(?:\/[a-z0-9_.:-]+)?$/i;
+/**
+ * Words right after a model token that mark it as naming a family rather than
+ * one model: "the Gemini 3 series", "our Gemini 2.5 model", "the Gemini 3
+ * Developer Guide".
+ */
+const FAMILY_TAIL = /^[-\s]+(?:series|family|models?|developer guide)\b/i;
 const PRODUCT_FEATURE_PATTERN =
   /\b(?:api|endpoint|tools?|tokenizer|sdks?|cli|parameters?|headers?|budgets?|webhooks?|platform|console|billing|pricing|cach(?:e|ing)|diagnostics?|data residency|system messages?|fields?|files?|batch(?:ing)?|prompt caching|managed agents?|orchestration|compliance|workspaces?|fast mode|memory feature|rate limits?|structured outputs?|computer use|context (?:window|length)|retention|thinking|support(?:s|ed|ing)?|access|availability|aliases?|redirect(?:s|ed|ing)?|routing|session management|session resumption|reliability)\b/i;
 
@@ -306,12 +312,32 @@ function extractModelIds(text: string, hints: string[], explicitIds: string[]): 
       if (normalized) values.add(normalized);
     }
   }
-  for (const match of text.matchAll(MODEL_SCAN_PATTERN)) {
-    const candidate = match[0];
-    const normalized = normalizeModelId(candidate);
-    if (normalized) values.add(normalized);
+  const mentions = [...text.matchAll(MODEL_SCAN_PATTERN)]
+    .map((match) => ({
+      modelId: normalizeModelId(match[0]),
+      tail: text.slice(match.index + match[0].length)
+    }))
+    .filter((mention) => mention.modelId);
+  const mentionedIds = mentions.map((mention) => mention.modelId);
+  for (const { modelId, tail } of mentions) {
+    // "…the first Flash-Lite model in the Gemini 3 series" names no model of
+    // its own once a narrower id is in hand. Alone ("the GPT-5 family is now
+    // generally available") the bare token stays: it is all the entry names.
+    if (FAMILY_TAIL.test(tail) && hasNarrowerId(modelId, [...values, ...mentionedIds])) {
+      continue;
+    }
+    values.add(modelId);
   }
   return [...values].sort();
+}
+
+/** True when another id refines `modelId`: "gemini-3.1-pro" narrows "gemini-3". */
+function hasNarrowerId(modelId: string, otherIds: readonly string[]): boolean {
+  return otherIds.some(
+    (other) =>
+      other !== modelId &&
+      (other.startsWith(`${modelId}-`) || other.startsWith(`${modelId}.`))
+  );
 }
 
 function normalizeModelId(value: string): string {
